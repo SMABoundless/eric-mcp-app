@@ -1,0 +1,86 @@
+#!/usr/bin/env node
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import express from "express";
+import { createServer } from "./create-server.js";
+import { isAuthorized } from "./auth.js";
+import { SERVER_NAME } from "./constants.js";
+
+// ============================================
+// Stdio transport (default, for Claude Desktop)
+// ============================================
+
+async function runStdio(): Promise<void> {
+  const server = createServer();
+  const transport = new StdioServerTransport();
+  await server.connect(transport);
+  console.error("ERIC MCP App running on stdio");
+}
+
+// ============================================
+// HTTP transport
+// ============================================
+
+const LOOPBACK = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
+
+async function runHTTP(): Promise<void> {
+  const port = parseInt(process.env.PORT || "3000");
+  const host = process.env.HOST?.trim() || "127.0.0.1";
+  const local = LOOPBACK.has(host);
+
+  const app = express();
+  // No CORS headers are sent, so a web page open in a browser cannot call the
+  // server. On this machine the Host header must also name this machine,
+  // which stops DNS-rebinding pages.
+  app.use((req, res, next) => {
+    const name = (req.headers.host ?? "").replace(/:\d+$/, "");
+    if (local && !LOOPBACK.has(name)) {
+      res.status(403).json({ error: "This server answers only requests addressed to this machine." });
+      return;
+    }
+    next();
+  });
+  app.use(express.json());
+
+  app.get("/health", (_req, res) => {
+    res.json({ status: "ok", server: SERVER_NAME });
+  });
+
+  app.post("/mcp", async (req, res) => {
+    if (!isAuthorized(req.headers.authorization, req.query.key)) {
+      res.status(401).set("WWW-Authenticate", "Bearer").json({
+        jsonrpc: "2.0",
+        error: { code: -32001, message: "Unauthorized: this server requires its shared secret." },
+        id: null,
+      });
+      return;
+    }
+    const server = createServer();
+    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+    res.on("close", () => transport.close());
+    await server.connect(transport);
+    await transport.handleRequest(req, res, req.body);
+  });
+
+  app.listen(port, host, () => {
+    console.error(`ERIC MCP App running on http://${host}:${port}/mcp`);
+  });
+}
+
+// ============================================
+// Entry point
+// ============================================
+
+const transport = process.env.TRANSPORT || "stdio";
+
+if (transport === "http") {
+  runHTTP().catch(error => {
+    console.error("Server error:", error);
+    process.exit(1);
+  });
+} else {
+  runStdio().catch(error => {
+    console.error("Server error:", error);
+    process.exit(1);
+  });
+}
