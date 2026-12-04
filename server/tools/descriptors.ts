@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { MAX_SAMPLE } from "../constants.js";
 import { ericGet } from "../services/client.js";
@@ -24,10 +24,10 @@ Args:
   - count (number): Number of records to sample (max ${MAX_SAMPLE}, default 200). A larger sample gives steadier counts.
 
 Returns: a table of descriptors with the number of sampled records carrying each, most frequent first.`,
-    inputSchema: {
+    inputSchema: z.object({
       term: z.string().trim().min(1).describe('A topic or keyword, e.g. "curiosity"'),
       count: z.number().int().min(1).default(200).describe(`Number of records to sample (max ${MAX_SAMPLE}, default 200)`),
-    },
+    }),
     annotations: READ_ONLY_ANNOTATIONS,
     _meta: { ui: { resourceUri: "ui://eric/descriptors.html" } },
   }, async ({ term, count }) => {

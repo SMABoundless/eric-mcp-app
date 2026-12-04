@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { MAX_RESULTS, SEARCH_TYPES } from "../constants.js";
 import { buildQuery, pageInfo, quote, resultsText, search, toRecord } from "../services/records.js";
@@ -42,7 +42,7 @@ Args:
   - start (number): Offset of the first result, for paging
 
 Returns: a numbered list with title, authors, source, ERIC number, publication types, education level, links and, where ERIC holds it, the full-text PDF. Results are in ERIC's relevance order; the API offers no other. Use eric_get_record for one record's abstract and descriptors, eric_thesaurus_search to find descriptors for a topic, and eric_export_ris or eric_export_bibtex to export results.`,
-    inputSchema: {
+    inputSchema: z.object({
       query: z.string().trim().min(1).describe("Search terms or an ERIC advanced query"),
       search_type: z.enum(SEARCH_TYPES).default("keyword").describe("What the query is matched against"),
       peer_reviewed: z.boolean().default(false).describe("Limit to peer-reviewed content"),
@@ -52,7 +52,7 @@ Returns: a numbered list with title, authors, source, ERIC number, publication t
       education_level: z.string().trim().optional().describe('Optional education level, e.g. "Higher Education"'),
       count: CountSchema,
       start: StartSchema,
-    },
+    }),
     annotations: READ_ONLY_ANNOTATIONS,
     _meta: { ui: { resourceUri: "ui://eric/search.html" } },
   }, async ({ query, search_type, peer_reviewed, full_text_only, year_from, year_to, education_level, count, start }) => {
@@ -83,14 +83,14 @@ Args:
   - start (number): Offset of the first result, for paging
 
 Returns: a numbered list in the same form as eric_search. ERIC has no author identifiers, so a common name matches several people.`,
-    inputSchema: {
+    inputSchema: z.object({
       author: z.string().trim().min(1).describe('Author name, e.g. "Kashdan, Todd" or "Loewenstein"'),
       query: z.string().trim().optional().describe("Optional additional keywords to narrow the results"),
       peer_reviewed: z.boolean().default(false).describe("Limit to peer-reviewed content"),
       year_from: YearSchema.optional().describe("Optional start year"),
       count: CountSchema,
       start: StartSchema,
-    },
+    }),
     annotations: READ_ONLY_ANNOTATIONS,
     _meta: { ui: { resourceUri: "ui://eric/author-search.html" } },
   }, async ({ author, query, peer_reviewed, year_from, count, start }) => {

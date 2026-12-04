@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { ALL_FIELDS, ERIC_ID_PATTERN } from "../constants.js";
 import { recordText, search, toDetail } from "../services/records.js";
@@ -18,9 +18,9 @@ Args:
   - eric_id (string): The ERIC accession number, e.g. "EJ1234567" (journal article) or "ED654321" (report or other document)
 
 Returns: title, authors, source, publication types, education level, links, the abstract and the ERIC descriptors, plus audience, sponsor, IES grant numbers and any What Works Clearinghouse review.`,
-    inputSchema: {
+    inputSchema: z.object({
       eric_id: EricIdSchema.describe('ERIC accession number, e.g. "EJ1234567" or "ED654321"'),
-    },
+    }),
     annotations: READ_ONLY_ANNOTATIONS,
     _meta: { ui: { resourceUri: "ui://eric/record.html" } },
   }, async ({ eric_id }) => {

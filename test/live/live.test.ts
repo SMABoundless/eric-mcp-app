@@ -9,8 +9,8 @@
 // `npm test` or the automated checks.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { textOf } from "../helpers/harness.js";
 import { UI_FILES } from "../../server/resources/ui-resources.js";
 import type { DescriptorsOutput, ExportOutput, RecordDetailOutput, SearchOutput } from "../../server/output-types.js";
