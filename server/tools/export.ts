@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { EXPORT_MAX_RECORDS } from "../constants.js";
 import type { EricDoc } from "../services/client.js";
@@ -52,7 +52,7 @@ export function registerExportTools(server: McpServer): void {
     description: `Export the most recent ERIC search results, or the records with the given ERIC numbers, as RIS. Import the output into Zotero (File → Import), EndNote or Mendeley. Each record carries its authors, source, volume, issue and pages, DOI, ISSN or ISBN, ERIC descriptors as keywords, and a link to the full-text PDF where ERIC holds one.
 
 ${ARGS}`,
-    inputSchema: { eric_ids: IdsSchema, include_abstracts: AbstractsSchema },
+    inputSchema: z.object({ eric_ids: IdsSchema, include_abstracts: AbstractsSchema }),
     annotations: READ_ONLY_ANNOTATIONS,
     _meta: { ui: { resourceUri: "ui://eric/export.html" } },
   }, async ({ eric_ids, include_abstracts }) => {
@@ -74,7 +74,7 @@ ${ARGS}`,
     description: `Export the most recent ERIC search results, or the records with the given ERIC numbers, as BibTeX. Each entry's key is its ERIC number.
 
 ${ARGS}`,
-    inputSchema: { eric_ids: IdsSchema, include_abstracts: AbstractsSchema },
+    inputSchema: z.object({ eric_ids: IdsSchema, include_abstracts: AbstractsSchema }),
     annotations: READ_ONLY_ANNOTATIONS,
     _meta: { ui: { resourceUri: "ui://eric/export.html" } },
   }, async ({ eric_ids, include_abstracts }) => {
