@@ -84,8 +84,47 @@ claude mcp add eric -- node /absolute/path/to/eric-mcp-app/dist/server/index.js
 | `PORT` | Port for the HTTP transport | `3000` |
 | `HOST` | Address the HTTP transport listens on | `127.0.0.1` |
 | `MCP_AUTH_TOKEN` | Optional secret for the HTTP transport, presented as `Authorization: Bearer <secret>` or `/mcp?key=<secret>` | none |
+| `FULL_TEXT_LINKS` | Where "Find full text" links go: `libkey`, `resolver` or `off` | `libkey`, or `resolver` when `LINK_RESOLVER_URL` is set |
+| `LIBKEY_LIBRARY_ID` | Your library's LibKey number, to skip LibKey's "choose your library" step | none |
+| `LINK_RESOLVER_URL` | Your library's link resolver or proxy; see [Full-text links](#full-text-links) | none |
+| `FULL_TEXT_LINK_NAME` | What the link's destination is called, e.g. `Example University Library` | `LibKey`, or `library link resolver` |
 
 The HTTP transport (`POST /mcp`, `GET /health`) listens on `127.0.0.1` unless `HOST` says otherwise, and sends no CORS headers. One thing changes when several people share an HTTP server: "export the most recent results" means the most recent search by anyone. Exports that name their records with `eric_ids`, which is what the views do, are unaffected.
+
+### Full-text links
+
+Where ERIC holds a free PDF, a record links to it. Where it does not, the record has a "Find full text" link that sends the reader to a copy through a library. It appears on result cards, and in a single record's view and text. Four settings, all optional, decide where it goes. Set them in the `env` block of your MCP client's configuration, or in the environment of the HTTP service.
+
+| You want | Set | A record's link becomes |
+|---|---|---|
+| LibKey, each reader choosing their own library (the default) | nothing | `https://libkey.io/10.1177/1086296X19877208` |
+| LibKey for one library | `LIBKEY_LIBRARY_ID=603` | `https://libkey.io/libraries/603/10.1177/1086296X19877208` |
+| Your library's link resolver | `LINK_RESOLVER_URL=https://resolver.example.edu/openurl` | that address with an OpenURL request for the record added |
+| Your library's proxy, or any other address | `LINK_RESOLVER_URL=https://ezproxy.example.edu/login?url=https://doi.org/{doi}` | the address with the record's details filled in |
+| No library link | `FULL_TEXT_LINKS=off` | none; ERIC's PDF, the DOI and the publisher's link remain |
+
+- **LibKey** is a service libraries subscribe to. With no library number, a reader picks their library the first time and LibKey remembers it in their browser. Your library's number is the one after `/libraries/` in the LibKey or BrowZine addresses your library uses; ask your library if you cannot find it. LibKey links need a DOI, and most of ERIC's reports and other grey literature have none, so those records have no LibKey link.
+- **A link resolver** (Alma or Primo, SFX, 360 Link, EBSCO Full Text Finder and others) takes an [OpenURL](https://en.wikipedia.org/wiki/OpenURL). Give its base address with no placeholders, and the app adds what it knows of the record: for an article the DOI, title, journal, ISSN, year, volume, issue, first page and first author's family name; for a report, book or dissertation the title, publishing body, ISBN, year and author. A base address that already has a query, such as `...?vid=01EX:VIEW`, keeps it. A resolver can find a record by its title, so records without a DOI get a link too.
+- **A template** is an address with placeholders in braces: `{doi}`, `{doi_url}` (the whole `https://doi.org/...` address, encoded for use as a query value), `{title}`, `{journal}`, `{year}`, `{author}`, `{volume}`, `{issue}`, `{page}`, `{issn}`, `{isbn}` and `{eric_id}`. A record that lacks something the template asks for gets no link.
+- **The name** in `FULL_TEXT_LINK_NAME` is what readers see, as in "Full text through your library (Example University Library)".
+- **`FULL_TEXT_LINKS`** is only needed to turn links off, or to use LibKey while `LINK_RESOLVER_URL` is set.
+
+In Claude Desktop, for example:
+
+```json
+"eric": {
+  "command": "node",
+  "args": ["/absolute/path/to/eric-mcp-app/dist/server/index.js"],
+  "env": {
+    "LINK_RESOLVER_URL": "https://resolver.example.edu/openurl",
+    "FULL_TEXT_LINK_NAME": "Example University Library"
+  }
+}
+```
+
+A setting the app cannot use (a library number that is not a number, an address that is not `http` or `https`, an unknown placeholder) is ignored, and the server says so in its log when it starts. RIS and BibTeX exports are unchanged: they carry the DOI and ERIC's PDF link, not the library link.
+
+The setting belongs to the installation, not to each reader: everyone who uses one server gets the same kind of link. A shared HTTP server for people at different institutions is best left on the default.
 
 ### What the server keeps
 

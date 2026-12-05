@@ -1,5 +1,5 @@
 import type { RecordOutput } from "../../../server/output-types";
-import { formatAuthors, formatSource, libkeyUrl, shortType } from "../utils/format";
+import { formatAuthors, formatSource, shortType } from "../utils/format";
 
 interface RecordCardProps {
   record: RecordOutput;
@@ -18,7 +18,6 @@ const DESCRIPTORS_SHOWN = 8;
 
 export function RecordCard({ record, selected, onToggle, selectionFull, onDescriptor, busy }: RecordCardProps) {
   const source = formatSource(record);
-  const libkey = record.pdf_url ? null : libkeyUrl(record.doi);
   return (
     <div class={`card${onToggle ? " card-selectable" : ""}${selected ? " card-selected" : ""}`}>
       {onToggle && (
@@ -50,8 +49,8 @@ export function RecordCard({ record, selected, onToggle, selectionFull, onDescri
             Full text (PDF)
           </a>
         )}
-        {libkey && (
-          <a class="text-link" href={libkey} target="_blank" rel="noopener noreferrer" title="Full text through your library, via LibKey">
+        {record.full_text && (
+          <a class="text-link" href={record.full_text.url} target="_blank" rel="noopener noreferrer" title={`Full text through your library, via ${record.full_text.via}`}>
             Find full text
           </a>
         )}

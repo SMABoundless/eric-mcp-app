@@ -39,6 +39,7 @@ const record = (n: number, over: Partial<RecordOutput> = {}): RecordOutput => {
     url: n % 3 === 0 ? `https://doi.org/10.1234/preview.${n}` : null,
     eric_url: `https://eric.ed.gov/?id=${id}`,
     pdf_url: n % 3 === 1 ? `https://files.eric.ed.gov/fulltext/${id}.pdf` : null,
+    full_text: n % 3 === 0 ? { url: `https://libkey.io/10.1234/preview.${n}`, via: "LibKey" } : null,
     peer_reviewed: journal,
     types: journal ? ["Journal Articles", "Reports - Research"] : ["Reports - Evaluative"],
     education_levels: [["Higher Education", "Postsecondary Education"], ["Elementary Education"], []][n % 3],
@@ -73,6 +74,7 @@ const author: SearchOutput = {
 const detail: RecordDetailOutput = {
   ...record(0),
   pdf_url: "https://files.eric.ed.gov/fulltext/EJ9000000.pdf",
+  full_text: null,
   publisher: "Preview Press. 1 Example Road, Sampleton, IL 60000. Web site: https://example.org",
   audience: ["Teachers", "Policymakers"],
   abstractor: "As Provided",

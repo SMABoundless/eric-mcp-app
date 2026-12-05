@@ -5,6 +5,7 @@ import express from "express";
 import { createServer } from "./create-server.js";
 import { isAuthorized } from "./auth.js";
 import { SERVER_NAME } from "./constants.js";
+import { describeFullTextConfig, fullTextConfig } from "./services/full-text.js";
 
 // ============================================
 // Stdio transport (default, for Claude Desktop)
@@ -72,6 +73,11 @@ async function runHTTP(): Promise<void> {
 // ============================================
 
 const transport = process.env.TRANSPORT || "stdio";
+
+// Where "Find full text" links go. A setting that cannot be used is ignored, and said so here.
+const fullText = fullTextConfig();
+for (const warning of fullText.warnings) console.error(`Warning: ${warning}`);
+if (fullText.mode !== "libkey" || fullText.libraryId) console.error(describeFullTextConfig(fullText));
 
 if (transport === "http") {
   runHTTP().catch(error => {

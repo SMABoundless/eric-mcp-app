@@ -4,7 +4,7 @@ import type { ExportOutput, RecordDetailOutput } from "../server/output-types";
 import { AppShell, type ShellContext } from "./shared/components/AppShell";
 import { CopyButton } from "./shared/components/CopyButton";
 import { Descriptors } from "./shared/components/RecordCard";
-import { doiUrl, formatSource, libkeyUrl } from "./shared/utils/format";
+import { doiUrl, formatSource } from "./shared/utils/format";
 import "./shared/styles/base.css";
 import "./shared/styles/components.css";
 
@@ -57,7 +57,6 @@ function Fact({ label, children }: { label: string; children: preact.ComponentCh
 }
 
 function RecordDetail({ record, ctx }: { record: RecordDetailOutput; ctx: ShellContext }) {
-  const libkey = libkeyUrl(record.doi);
   const source = formatSource(record);
   const otherLanguages = record.languages.filter((l) => l.toLowerCase() !== "english");
   return (
@@ -115,9 +114,9 @@ function RecordDetail({ record, ctx }: { record: RecordDetailOutput; ctx: ShellC
               <CopyButton text={record.doi} label="DOI" />
             </li>
           )}
-          {libkey && !record.pdf_url && (
+          {record.full_text && (
             <li class="id-row">
-              <a href={libkey} target="_blank" rel="noopener noreferrer" class="external-link">Full text through your library (LibKey)</a>
+              <a href={record.full_text.url} target="_blank" rel="noopener noreferrer" class="external-link">Full text through your library ({record.full_text.via})</a>
             </li>
           )}
           {record.url && !record.doi && (
