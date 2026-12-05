@@ -3,6 +3,7 @@
 import { FIRST_YEAR, LIST_FIELDS, MAX_RESULTS } from "../constants.js";
 import type { PageInfo, RecordDetailOutput, RecordOutput, SearchFilters } from "../output-types.js";
 import { ericGet, type EricDoc, type EricResponse } from "./client.js";
+import { fullTextLink } from "./full-text.js";
 
 const NAMED_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 
@@ -94,6 +95,9 @@ export function toRecord(doc: EricDoc): RecordOutput {
   const id = text(doc.id);
   const citation = text(doc.sourceid);
   const parsed = parseCitation(citation);
+  const pdf = pdfUrl(doc);
+  const issn = serialNumbers(doc.issn);
+  const isbn = serialNumbers(doc.isbn);
   return {
     id,
     title: text(doc.title) || "Untitled",
@@ -107,15 +111,30 @@ export function toRecord(doc: EricDoc): RecordOutput {
     doi: doiOf(doc),
     url: orNull(doc.url),
     eric_url: ericUrl(id),
-    pdf_url: pdfUrl(doc),
+    pdf_url: pdf,
+    // ERIC's own free PDF comes first; the library link is for records without one
+    full_text: pdf ? null : fullTextLink({
+      doi: doiOf(doc),
+      title: text(doc.title),
+      source: text(doc.source),
+      year: text(doc.publicationdateyear),
+      author: items(doc.author)[0],
+      volume: parsed.volume,
+      issue: parsed.issue,
+      firstPage: parsed.startPage,
+      issn: issn[0],
+      isbn: isbn[0],
+      types: items(doc.publicationtype),
+      id,
+    }),
     peer_reviewed: text(doc.peerreviewed) === "T",
     types: items(doc.publicationtype),
     education_levels: items(doc.educationlevel),
     descriptors: items(doc.subject),
     abstract: orNull(doc.description),
     languages: items(doc.language),
-    issn: serialNumbers(doc.issn),
-    isbn: serialNumbers(doc.isbn),
+    issn,
+    isbn,
     institutions: items(doc.institution),
     sponsors: items(doc.sponsor),
     locations: items(doc.identifiersgeo),
@@ -177,6 +196,7 @@ export function recordText(doc: EricDoc, verbose = false): string {
   if (r.pdf_url) lines.push(`Full Text: ${r.pdf_url}`);
 
   if (verbose) {
+    if (r.full_text) lines.push(`Full Text via the reader's library (${r.full_text.via}): ${r.full_text.url}`);
     const d = toDetail(doc);
     if (d.wwc_reviewed) lines.push(`What Works Clearinghouse: reviewed${d.wwc_url ? ` (${d.wwc_url})` : ""}`);
     if (d.grants.length > 0) lines.push(`IES Grant: ${d.grants.map(g => g.number).join(", ")}`);

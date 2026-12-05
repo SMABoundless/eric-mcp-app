@@ -14,6 +14,13 @@ export interface PageInfo {
   nextStart: number | null;
 }
 
+/** A link to full text through a library: LibKey, or the link resolver the installation names. */
+export interface FullTextLink {
+  url: string;
+  /** What the destination is called, e.g. "LibKey" or "Example University Library" */
+  via: string;
+}
+
 /** One ERIC record in a list of results. */
 export interface RecordOutput {
   /** ERIC accession number, e.g. "EJ1234567" (journal article) or "ED654321" (other document) */
@@ -36,6 +43,8 @@ export interface RecordOutput {
   eric_url: string;
   /** The PDF on eric.ed.gov, when ERIC holds the full text */
   pdf_url: string | null;
+  /** Full text through a library, offered when ERIC holds no PDF. Null when there is a PDF, no link can be made, or links are off. */
+  full_text: FullTextLink | null;
   peer_reviewed: boolean;
   types: string[];
   education_levels: string[];

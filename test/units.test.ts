@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildQuery, decodeEntities, doiOf, items, parseCitation, pdfUrl, quote, recordText, serialNumbers, toDetail, toRecord, yearFilter } from "../server/services/records.js";
 import { bibtexEscape, docTypes, docsToBibtex, docsToRis } from "../server/services/export.js";
-import { shortType, formatAuthors, formatSource, libkeyUrl } from "../ui/shared/utils/format.js";
+import { shortType, formatAuthors, formatSource } from "../ui/shared/utils/format.js";
 import { article, report } from "./helpers/harness.js";
 
 test("HTML entities in ERIC's text are decoded", () => {
@@ -162,8 +162,6 @@ test("the views' formatting helpers", () => {
   assert.equal(formatAuthors({ authors: ["A", "B", "C", "D"] }), "A; B; C; et al.");
   assert.equal(formatSource({ source: "J", volume: "12", issue: "3", pages: "1-9" }), "J, 12(3), 1-9");
   assert.equal(formatSource({ source: "Some Institute", volume: null, issue: null, pages: null }), "Some Institute");
-  assert.equal(libkeyUrl("10.1177/1086296X19877208"), "https://libkey.io/10.1177/1086296X19877208");
-  assert.equal(libkeyUrl(null), null);
   assert.equal(shortType("Journal Articles"), "Journal article");
   assert.equal(shortType("Reports - Research"), "Research report");
   assert.equal(shortType("Dissertations/Theses - Doctoral Dissertations"), "Doctoral Dissertations");
