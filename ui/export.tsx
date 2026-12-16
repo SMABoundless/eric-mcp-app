@@ -84,6 +84,6 @@ function ExportView({ data, ctx }: { data: ExportOutput; ctx: ShellContext }) {
 }
 
 render(
-  <AppShell<ExportOutput> toolName="eric_export_ris" label="Export">{(data, ctx) => <ExportView data={data} ctx={ctx} />}</AppShell>,
+  <AppShell<ExportOutput> toolName="eric_export_ris">{(data, ctx) => <ExportView data={data} ctx={ctx} />}</AppShell>,
   document.getElementById("app")!
 );

@@ -25,6 +25,6 @@ function SearchView({ data, ctx }: { data: SearchOutput; ctx: ShellContext }) {
 }
 
 render(
-  <AppShell<SearchOutput> toolName="eric_search" label="Records">{(data, ctx) => <SearchView data={data} ctx={ctx} />}</AppShell>,
+  <AppShell<SearchOutput> toolName="eric_search">{(data, ctx) => <SearchView data={data} ctx={ctx} />}</AppShell>,
   document.getElementById("app")!
 );

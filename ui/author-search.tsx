@@ -25,6 +25,6 @@ function AuthorView({ data, ctx }: { data: SearchOutput; ctx: ShellContext }) {
 }
 
 render(
-  <AppShell<SearchOutput> toolName="eric_author_search" label="Records">{(data, ctx) => <AuthorView data={data} ctx={ctx} />}</AppShell>,
+  <AppShell<SearchOutput> toolName="eric_author_search">{(data, ctx) => <AuthorView data={data} ctx={ctx} />}</AppShell>,
   document.getElementById("app")!
 );

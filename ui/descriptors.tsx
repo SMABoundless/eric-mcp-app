@@ -107,7 +107,7 @@ function DescriptorsView({ data, ctx }: { data: DescriptorsOutput; ctx: ShellCon
 }
 
 render(
-  <AppShell<DescriptorsOutput> toolName="eric_thesaurus_search" label="Descriptors" category="topics">
+  <AppShell<DescriptorsOutput> toolName="eric_thesaurus_search">
     {(data, ctx) => <DescriptorsView data={data} ctx={ctx} />}
   </AppShell>,
   document.getElementById("app")!

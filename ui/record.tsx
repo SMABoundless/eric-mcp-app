@@ -171,6 +171,6 @@ function RecordDetail({ record, ctx }: { record: RecordDetailOutput; ctx: ShellC
 }
 
 render(
-  <AppShell<RecordDetailOutput> toolName="eric_get_record" label="Record">{(data, ctx) => <RecordDetail record={data} ctx={ctx} />}</AppShell>,
+  <AppShell<RecordDetailOutput> toolName="eric_get_record">{(data, ctx) => <RecordDetail record={data} ctx={ctx} />}</AppShell>,
   document.getElementById("app")!
 );

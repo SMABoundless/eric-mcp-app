@@ -6,6 +6,7 @@ import { createServer } from "./create-server.js";
 import { isAuthorized } from "./auth.js";
 import { SERVER_NAME } from "./constants.js";
 import { describeFullTextConfig, fullTextConfig } from "./services/full-text.js";
+import { viewSettings } from "./services/view-settings.js";
 
 // ============================================
 // Stdio transport (default, for Claude Desktop)
@@ -78,6 +79,10 @@ const transport = process.env.TRANSPORT || "stdio";
 const fullText = fullTextConfig();
 for (const warning of fullText.warnings) console.error(`Warning: ${warning}`);
 if (fullText.mode !== "libkey" || fullText.libraryId) console.error(describeFullTextConfig(fullText));
+
+// Whether views start folded or open
+const views = viewSettings();
+if (views.warning) console.error(`Warning: ${views.warning}`);
 
 if (transport === "http") {
   runHTTP().catch(error => {
