@@ -136,10 +136,11 @@ Nothing is written to disk. While it runs, the server holds in memory the last p
 ## Development
 
 ```bash
-npm test             # offline: unit tests, and end-to-end tests with ERIC replaced by canned replies
-npm run build        # type-checks the views against the server's output types, then builds everything
-npm run test:live    # the built server against the real API; needs the network, makes about 10 requests
-npm run preview      # writes dist/preview/*.html: each view with made-up data, to open in a browser
+npm test                # offline: unit tests, and end-to-end tests with ERIC replaced by canned replies
+npm run typecheck:test  # type-checks the tests and scripts, which neither npm test nor the build does
+npm run build           # type-checks the views against the server's output types, then builds everything
+npm run test:live       # the built server against the real API; needs the network, makes about 10 requests
+npm run preview         # writes dist/preview/*.html: each view with made-up data, to open in a browser
 ```
 
 Preview pages take a suffix on their address: `#dark` for the dark theme, `#open` for views that start open, `#dark-open` for both. `dist/preview/all.html` stacks every view in one column, as a conversation does, which is the page for checking the folded labels.
