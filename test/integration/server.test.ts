@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { withServer, textOf, article, report, payload, pagePayload, type Call } from "../helpers/harness.js";
 import { UI_FILES } from "../../server/resources/ui-resources.js";
+import { SUMMARIZED_TOOLS } from "../../ui/shared/utils/summary.js";
 import type { DescriptorsOutput, ExportOutput, RecordDetailOutput, SearchOutput } from "../../server/output-types.js";
 
 const one = { body: payload([article()]) };
@@ -21,9 +22,43 @@ test("the server lists every tool, each read-only and each with a view that is r
       assert.ok((tool.description ?? "").length > 80, `${tool.name} has a description`);
       const view = (tool._meta as { ui?: { resourceUri?: string } } | undefined)?.ui?.resourceUri;
       assert.ok(view && views.has(view), `${tool.name} points at a registered view (${view})`);
+      assert.ok(SUMMARIZED_TOOLS.includes(tool.name), `${tool.name} has a label for its folded view`);
     }
     assert.equal(views.size, UI_FILES.length);
   });
+});
+
+test("the server introduces itself: every tool is named in its instructions", async () => {
+  await withServer(one, async ({ client }) => {
+    const instructions = client.getInstructions() ?? "";
+    const { tools } = await client.listTools();
+    for (const tool of tools) assert.ok(instructions.includes(tool.name), `${tool.name} is in the instructions`);
+    assert.match(instructions, /from 1966 on/);
+    assert.match(instructions, /Up to 200 results a call/);
+    assert.match(instructions, /up to 200 records/);
+    // Short, because every conversation carries it
+    assert.ok(instructions.length < 2000, `${instructions.length} characters`);
+  });
+});
+
+test("each view's page says whether views start folded or open", async () => {
+  const real = process.env.VIEWS_START;
+  try {
+    for (const [setting, expected] of [[undefined, "folded"], ["open", "open"], ["sideways", "folded"]] as const) {
+      if (setting === undefined) delete process.env.VIEWS_START;
+      else process.env.VIEWS_START = setting;
+      await withServer(one, async ({ client }) => {
+        for (const name of UI_FILES) {
+          const page = await client.readResource({ uri: `ui://eric/${name}.html` });
+          const html = (page.contents[0] as { text: string }).text;
+          assert.match(html.slice(0, 200), new RegExp(`<html data-views-start="${expected}"`), `${name} with VIEWS_START=${setting}`);
+        }
+      });
+    }
+  } finally {
+    if (real === undefined) delete process.env.VIEWS_START;
+    else process.env.VIEWS_START = real;
+  }
 });
 
 test("search sends the query, the fields and the page size, capped at 200", async () => {

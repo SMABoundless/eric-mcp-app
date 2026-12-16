@@ -38,6 +38,8 @@ The export tools take an optional `eric_ids` list (up to 200). Without it they e
 | Descriptors | `eric_thesaurus_search` | Compare how often each descriptor is used, press one to list its records in place, copy the list |
 | Export | `eric_export_ris`, `eric_export_bibtex` | Download the file or copy its text |
 
+**Views start folded.** A conversation with several searches fills with views, so each first appears as one line: the kind of record, what was asked, the headline result, and a warning when nothing was found. Click the line to open the view and again to fold it; ticked records and the page you reached are kept. The Export view always starts open, since its purpose is the download button. To have every view start open, set `VIEWS_START=open`.
+
 Nothing is fetched in the background: a view asks ERIC for more only when you press something. The views carry no ERIC or Department of Education logo, and say "Unofficial app" in their header.
 
 ## Requirements
@@ -88,6 +90,7 @@ claude mcp add eric -- node /absolute/path/to/eric-mcp-app/dist/server/index.js
 | `LIBKEY_LIBRARY_ID` | Your library's LibKey number, to skip LibKey's "choose your library" step | none |
 | `LINK_RESOLVER_URL` | Your library's link resolver or proxy; see [Full-text links](#full-text-links) | none |
 | `FULL_TEXT_LINK_NAME` | What the link's destination is called, e.g. `Example University Library` | `LibKey`, or `library link resolver` |
+| `VIEWS_START` | How views first appear: `folded` to one labelled line, or `open` | `folded` |
 
 The HTTP transport (`POST /mcp`, `GET /health`) listens on `127.0.0.1` unless `HOST` says otherwise, and sends no CORS headers. One thing changes when several people share an HTTP server: "export the most recent results" means the most recent search by anyone. Exports that name their records with `eric_ids`, which is what the views do, are unaffected.
 
@@ -139,14 +142,16 @@ npm run test:live    # the built server against the real API; needs the network,
 npm run preview      # writes dist/preview/*.html: each view with made-up data, to open in a browser
 ```
 
+Preview pages take a suffix on their address: `#dark` for the dark theme, `#open` for views that start open, `#dark-open` for both. `dist/preview/all.html` stacks every view in one column, as a conversation does, which is the page for checking the folded labels.
+
 `test/contrast.test.ts` checks every text and background colour pairing in both themes against WCAG AA.
 
-The preview pages check layout and colour only. Links, the clipboard, downloads and tool calls from a view go through the host, so test those in Claude Desktop.
+The preview pages check layout and colour only. Links, the clipboard, downloads and tool calls from a view go through the host, so test those in Claude Desktop. Copy buttons copy by selecting the text first and use the clipboard API only as a backup, because Claude Desktop refuses the clipboard API inside a view.
 
 ### Layout
 
-- `server/tools/` holds the tools; `server/services/` the ERIC client, the record cleaning and query building, and the RIS and BibTeX writers; `server/output-types.ts` the structured data each tool returns.
-- `ui/` holds one page per view and `ui/shared/` the components and styles. Each view is built into a single self-contained HTML file with fonts inlined, because views run in a sandboxed frame with no network.
+- `server/instructions.ts` is the short guide every client reads on connecting. `server/tools/` holds the tools; `server/services/` the ERIC client, the record cleaning and query building, and the RIS and BibTeX writers; `server/output-types.ts` the structured data each tool returns.
+- `ui/` holds one page per view and `ui/shared/` the components and styles. `ui/shared/utils/summary.ts` writes each view's folded label; a new tool needs an entry there and in `ui/shared/components/BrandBar.tsx`. Each view is built into a single self-contained HTML file with fonts inlined, because views run in a sandboxed frame with no network.
 - The look is a house style shared with sibling apps. An app sets only `--app-accent` and `--app-accent-soft` at the top of `ui/shared/styles/base.css`; this one uses plum.
 
 ### Quirks of ERIC's API that the server handles

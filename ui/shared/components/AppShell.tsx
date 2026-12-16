@@ -1,8 +1,15 @@
 import type { ComponentChildren } from "preact";
 import { useState, useEffect, useRef } from "preact/hooks";
 import { App } from "@modelcontextprotocol/ext-apps";
-import { BrandBar, type Category } from "./BrandBar";
+import { BrandNote, categoryOf } from "./BrandBar";
 import { CopyButton } from "./CopyButton";
+import { FoldStrip, FoldStripStatic } from "./FoldStrip";
+import { summarize } from "../utils/summary";
+import { foldKey, recallFold, rememberFold, startsOpen } from "../utils/fold-state";
+
+const BODY_ID = "view-body";
+/** A view taller than this gets a second "Hide" button at its foot */
+const TALL_VIEW_PX = 700;
 
 export interface ShellContext {
   /**
@@ -28,10 +35,6 @@ export interface ShellContext {
 interface AppShellProps<T> {
   /** The tool this view renders; used to re-run it when paging. */
   toolName: string;
-  /** What the view shows, for the marker in the header, e.g. "Records" */
-  label: string;
-  /** The kind of record, which sets the marker's colour. Documents when omitted. */
-  category?: Category;
   children: (data: T, ctx: ShellContext) => ComponentChildren;
 }
 
@@ -46,7 +49,7 @@ function resultText(result: ToolResultLike): string | undefined {
   return result.content?.find((c) => c.type === "text")?.text;
 }
 
-export function AppShell<T>({ toolName, label, category = "works", children }: AppShellProps<T>) {
+export function AppShell<T>({ toolName, children }: AppShellProps<T>) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -54,6 +57,23 @@ export function AppShell<T>({ toolName, label, category = "works", children }: A
   const [blockedLink, setBlockedLink] = useState<string | null>(null);
   const [app] = useState(() => new App({ name: "ERIC", version: "0.1.0" }));
   const args = useRef<Record<string, unknown>>({});
+  // Folding: every view can be shut to one labelled strip and opened again
+  const [open, setOpen] = useState(() => startsOpen(toolName, document.documentElement.dataset.viewsStart));
+  const [tall, setTall] = useState(false);
+  const fold = useRef<{ key: string | null; recalled: boolean }>({ key: null, recalled: false });
+  const strip = useRef<HTMLButtonElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+
+  const applyOpen = (next: boolean) => {
+    setOpen(next);
+    rememberFold(fold.current.key, next);
+  };
+  /** Folding from the foot of a long view puts the reader back at the strip */
+  const hideFromFoot = () => {
+    applyOpen(false);
+    strip.current?.focus();
+    window.scrollTo({ top: 0 });
+  };
 
   const applyResult = (result: ToolResultLike) => {
     if (result.isError) {
@@ -61,6 +81,12 @@ export function AppShell<T>({ toolName, label, category = "works", children }: A
     } else if (result.structuredContent) {
       setError(null);
       setData(result.structuredContent as T);
+      // The first result names this view, so a choice made earlier can be restored
+      if (!fold.current.recalled) {
+        fold.current = { key: foldKey(toolName, args.current, app.getHostContext()?.toolInfo?.id), recalled: true };
+        const remembered = recallFold(fold.current.key);
+        if (remembered != null) setOpen(remembered);
+      }
     } else {
       setError("The server returned no data to display.");
     }
@@ -131,34 +157,59 @@ export function AppShell<T>({ toolName, label, category = "works", children }: A
     }
   };
 
+  const { category, label } = categoryOf(toolName);
   const shellClass = `app-shell cat-${category}`;
+  const folded = data != null && !open;
+
+  // A folded view needs no room around its strip
+  useEffect(() => {
+    document.body.classList.toggle("is-folded", folded || (!data && !error));
+  }, [folded, data, error]);
+
+  // Long views get a second "Hide" at the foot, so folding does not mean scrolling back up
+  useEffect(() => {
+    setTall(open && (body.current?.offsetHeight ?? 0) > TALL_VIEW_PX);
+  }, [open, data]);
 
   if (!data) {
+    // Loading takes one line, the height of a folded view, so the page does
+    // not jump when the result arrives. A failure is short and shown in full.
     return (
       <div class={shellClass} onClick={openLink}>
-        <BrandBar label={label} />
-        {error ? (
-          <div class="error">{error}</div>
-        ) : (
-          <div class="loading">
-            <div class="spinner" />
-            <p>Loading...</p>
-          </div>
-        )}
+        <FoldStripStatic label={label} title={error ? "Could not load" : "Loading…"} busy={!error} />
+        {error && <div class="error">{error}</div>}
       </div>
     );
   }
   return (
     <div class={shellClass} onClick={openLink}>
-      <BrandBar label={label} />
-      {error && <div class="error">{error}</div>}
-      {blockedLink && (
-        <div class="notice" role="status">
-          The link could not be opened from here. Copy it instead: <code>{blockedLink}</code>{" "}
-          <CopyButton text={blockedLink} />
-        </div>
-      )}
-      {children(data, { navigate: canCallTools ? navigate : undefined, busy, download, callTool: canCallTools ? callTool : undefined })}
+      <FoldStrip
+        label={label}
+        summary={summarize(toolName, data, args.current)}
+        open={open}
+        onToggle={() => applyOpen(!open)}
+        controls={BODY_ID}
+        buttonRef={strip}
+      />
+      {/* Hidden, not removed: ticked records and the page reached survive folding */}
+      <div id={BODY_ID} class="fold-body" ref={body} hidden={!open}>
+        <BrandNote />
+        {error && <div class="error">{error}</div>}
+        {blockedLink && (
+          <div class="notice" role="status">
+            The link could not be opened from here. Copy it instead: <code>{blockedLink}</code>{" "}
+            <CopyButton text={blockedLink} />
+          </div>
+        )}
+        {children(data, { navigate: canCallTools ? navigate : undefined, busy, download, callTool: canCallTools ? callTool : undefined })}
+        {tall && (
+          <div class="fold-foot">
+            <button type="button" class="copy-button" onClick={hideFromFoot} aria-label="Hide this view">
+              <span class="fold-chevron is-up" aria-hidden="true" /> Hide
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
