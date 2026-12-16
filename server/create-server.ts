@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { SERVER_NAME, SERVER_VERSION } from "./constants.js";
+import { INSTRUCTIONS } from "./instructions.js";
 import { registerSearchTools } from "./tools/search.js";
 import { registerRecordTools } from "./tools/record.js";
 import { registerDescriptorTools } from "./tools/descriptors.js";
@@ -8,7 +9,7 @@ import { registerAllUiResources } from "./resources/ui-resources.js";
 
 /** Builds a server with every tool and view registered. Used by both transports and by the tests. */
 export function createServer(): McpServer {
-  const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION });
+  const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION }, { instructions: INSTRUCTIONS });
   registerSearchTools(server);
   registerRecordTools(server);
   registerDescriptorTools(server);
