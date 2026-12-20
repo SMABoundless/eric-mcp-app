@@ -25,6 +25,14 @@
     "citations"
   ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SMABoundless/eric-mcp-app.git"
+  },
+  "homepage": "https://github.com/SMABoundless/eric-mcp-app#readme",
+  "bugs": {
+    "url": "https://github.com/SMABoundless/eric-mcp-app/issues"
+  },
   "engines": {
     "node": ">=22"
   },
