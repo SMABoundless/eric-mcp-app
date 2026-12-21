@@ -1,0 +1,31 @@
+# Describes the ERIC MCP App for GitHub's "Cite this repository" and for
+# Zenodo. Keep `version` in step with package.json, and add `doi:` once
+# Zenodo has minted one.
+cff-version: 1.2.0
+message: "If this app helped your research, please cite it as below."
+type: software
+title: ERIC MCP App
+version: "0.8.0"
+authors:
+  - family-names: Adams
+    given-names: Steven M.
+    affiliation: Northwestern University Libraries
+    orcid: "https://orcid.org/0000-0001-6443-7699"
+repository-code: "https://github.com/SMABoundless/eric-mcp-app"
+license: MIT
+abstract: >-
+  An MCP server for ERIC, the Education Resources Information Center, the U.S.
+  Department of Education's index of education research, with interactive
+  views for hosts that support MCP Apps. It searches journal articles and grey
+  literature with filters for peer review, free full text, years and education
+  level, reads full records, finds ERIC Thesaurus descriptors, lists an
+  author's works, and exports results as RIS or BibTeX. No API key is needed.
+keywords:
+  - ERIC
+  - education research
+  - literature search
+  - ERIC Thesaurus
+  - citation export
+  - libraries
+  - Model Context Protocol
+  - MCP Apps

@@ -1,6 +1,6 @@
 {
   "name": "eric-mcp-app",
-  "version": "0.1.0",
+  "version": "0.8.0",
   "description": "ERIC MCP App — search ERIC education research, read records, explore descriptors and export citations, with interactive views",
   "type": "module",
   "main": "dist/server/index.js",
