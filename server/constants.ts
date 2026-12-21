@@ -1,5 +1,5 @@
 export const SERVER_NAME = "eric-mcp-app";
-export const SERVER_VERSION = "0.1.0";
+export const SERVER_VERSION = "0.8.0";
 
 /** ERIC's public API. No key is needed. */
 export const API_URL = "https://api.ies.ed.gov/eric/";
