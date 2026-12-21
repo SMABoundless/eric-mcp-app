@@ -1,5 +1,7 @@
 # ERIC MCP App
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25474351.svg)](https://doi.org/10.5281/zenodo.25474351)
+
 An MCP server for [ERIC](https://eric.ed.gov/) (Education Resources Information Center), the U.S. Department of Education's index of education research, with interactive views for hosts that support [MCP Apps](https://modelcontextprotocol.io).
 
 ERIC holds more than two million records from 1966 on: journal articles, and a large body of reports, conference papers, dissertations and other grey literature, much of it with free full text. Ask your assistant to search it, read a record, find the ERIC descriptors used for a topic, list an author's works, or export results to Zotero or LaTeX. In hosts that render MCP Apps, such as Claude Desktop and claude.ai, each answer also appears as a view with result cards, filters, paging and export buttons. In hosts that don't, such as Claude Code, the same tools work as ordinary text tools.
@@ -162,6 +164,10 @@ The preview pages check layout and colour only. Links, the clipboard, downloads 
 - Text carries HTML entities (`&apos;`), and `issn`, `isbn` and `language` are lists with labels such as `ISSN-`.
 - Volume, issue and pages exist only inside the `sourceid` text (`v51 n4 p420-443 Dec 2019`).
 - Records with full text have a PDF whether their number starts `ED` or `EJ`.
+
+## Citing
+
+To cite the app, use the DOI [10.5281/zenodo.25474351](https://doi.org/10.5281/zenodo.25474351), which always resolves to the latest release; each release on [Zenodo](https://doi.org/10.5281/zenodo.25474351) also has a DOI of its own. GitHub's "Cite this repository" button gives the same record from [CITATION.cff](CITATION.cff).
 
 ## License
 
