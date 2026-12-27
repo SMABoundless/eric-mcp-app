@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SEEN_MAX_RECORDS } from "../server/constants.js";
-import { clearStore, keptCount, lastSearchResults, remember } from "../server/services/store.js";
+import { clearStore, forgetList, keptCount, lastSearchResults, remember } from "../server/services/store.js";
 
 test("the most recent page replaces the one before, and both stay available by ID", () => {
   clearStore();
@@ -9,6 +9,14 @@ test("the most recent page replaces the one before, and both stay available by I
   remember([{ id: "ED3" }]);
   assert.deepEqual(lastSearchResults().map(d => d.id), ["ED3"]);
   assert.equal(keptCount(), 3);
+});
+
+test("forgetting the most recent page leaves the records known by ID", () => {
+  clearStore();
+  remember([{ id: "EJ1" }, { id: "EJ2" }]);
+  forgetList();
+  assert.deepEqual(lastSearchResults(), []);
+  assert.equal(keptCount(), 2);
 });
 
 test("only a bounded number of records is held, the oldest dropped first", () => {

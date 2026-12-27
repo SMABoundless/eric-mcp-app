@@ -18,6 +18,7 @@
 // A setting that cannot be used is reported once on startup and ignored, so a
 // typing mistake never takes the app down or produces a broken link.
 import type { FullTextLink } from "../output-types.js";
+import { readContributor, splitName } from "./names.js";
 
 export type FullTextMode = "libkey" | "resolver" | "off";
 
@@ -170,8 +171,8 @@ function fromTemplate(template: string, ref: FullTextRef): string | null {
   return complete ? url : null;
 }
 
-/** The family name: what comes before the comma in "Garcia, Antero", or the last word of a name with no comma. */
-const lastName = (name: string): string => (name.includes(",") ? name.split(",")[0].trim() : name.trim().split(/\s+/).pop() ?? "");
+/** The family name of "Garcia, Antero", "Antero Garcia" or "Banta, Trudy W., Ed." */
+const lastName = (name: string): string => splitName(readContributor(name).name).family;
 
 /**
  * An OpenURL 1.0 request (key/encoded-value form) for a record, added to a

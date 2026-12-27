@@ -31,6 +31,16 @@ Things to know about searching ERIC:
 
 The export tools take an optional `eric_ids` list (up to 200). Without it they export the most recent page of search results. Exports carry volume, issue and pages, the DOI, ISSN or ISBN, descriptors as keywords, the abstract (unless `include_abstracts` is false) and a link to the full-text PDF where ERIC holds one.
 
+Names in exports:
+
+- **Authors are written family name first, however ERIC wrote them.** Older records have `Garcia, Antero`; records from about 2015 on mostly have `Antero Garcia`, which is exported as `Garcia, Antero`.
+- **Editors are exported as editors.** ERIC marks them after the name (`Banta, Trudy W., Ed.`, `Rebekah Hutton, Editor`), and compilers the same way; the mark is removed. A book with editors and no authors is exported as an edited book. People marked as contributors or rapporteurs are listed with the authors.
+- **`And Others`**, which ERIC uses where it left authors out, becomes `and others` in BibTeX and is left out of RIS, which has no word for it.
+- **An organisation's name is kept whole.**
+- Finding the family name in a name with no comma is a judgement. A family name of two words with nothing joining them (`Alba Arias Álvarez`) is exported with its last word as the family name, and an organisation with no telltale word in its name (such as "committee" or "board") is read as a person. Names in ERIC's oldest records stay in capitals, as ERIC has them.
+
+After a search that fails, or a request for a record that ERIC does not have, there is nothing to export until the next search. An export then cannot hand over an earlier search's records as if they were this one's. A search that finds nothing leaves the earlier results in place.
+
 ## The views
 
 | View | Shown for | What you can do in it |
@@ -133,7 +143,7 @@ The setting belongs to the installation, not to each reader: everyone who uses o
 
 ### What the server keeps
 
-Nothing is written to disk. While it runs, the server holds in memory the last page of results (for "export those") and up to 1,000 records it has shown (so records ticked on several pages can be exported without asking ERIC again). All are gone when the server stops.
+Nothing is written to disk. While it runs, the server holds in memory the last page of results (for "export those", and dropped when a search fails) and up to 1,000 records it has shown (so records ticked on several pages can be exported without asking ERIC again). All are gone when the server stops.
 
 ## Development
 

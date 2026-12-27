@@ -114,6 +114,10 @@ test("an OpenURL describes reports, books and dissertations as what they are", (
   assert.equal(rep.searchParams.get("rft.pub"), "Western Interstate Commission for Higher Education");
   assert.equal(rep.searchParams.get("rft.isbn"), "979-8-3421-4568-8");
   assert.equal(rep.searchParams.get("rft.aulast"), "Bransberger");
+  // The family name is found however ERIC wrote the name, and a role mark is not part of it
+  for (const [author, last] of [["Nathaniel von der Embse", "von der Embse"], ["Mafalda Carmo Ed.", "Carmo"], ["Joe Lee Lott Jr.", "Lott"], ["Banta, Trudy W., Ed.", "Banta"]]) {
+    assert.equal(new URL(fullTextUrl({ ...REPORT, author }, config)!).searchParams.get("rft.aulast"), last, author);
+  }
   assert.equal(rep.searchParams.has("rft_id"), false);
   assert.equal(rep.searchParams.has("rft.atitle"), false);
 

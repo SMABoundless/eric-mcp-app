@@ -256,6 +256,57 @@ test("an empty search leaves the earlier results in place for export", async () 
   });
 });
 
+test("after a search that fails there is nothing to export, so an earlier search is not passed off as this one", async () => {
+  const refused = { body: { error: { msg: "undefined field nosuchfield", code: 400 } } };
+  const responder = (call: Call) => (call.search.includes("nosuchfield") ? refused : call.search === "down" ? { status: 500, body: "oops" } : { body: payload([article()]) });
+  await withServer(responder, async ({ client }) => {
+    const exported = async (): Promise<number> =>
+      ((await client.callTool({ name: "eric_export_ris", arguments: {} })).structuredContent as unknown as ExportOutput).records;
+    for (const failing of [
+      { name: "eric_search", arguments: { query: "nosuchfield:x", search_type: "advanced" } },
+      { name: "eric_search", arguments: { query: "down" } },
+      { name: "eric_author_search", arguments: { author: "Smith", query: "nosuchfield:x" } },
+    ]) {
+      await client.callTool({ name: "eric_search", arguments: { query: "cats" } });
+      assert.equal(await exported(), 1, "the search before the failure can be exported");
+      const failed = await client.callTool(failing);
+      assert.equal(failed.isError, true, JSON.stringify(failing));
+      assert.equal(await exported(), 0, JSON.stringify(failing));
+      assert.match(textOf(await client.callTool({ name: "eric_export_bibtex", arguments: {} })), /No results to export/);
+    }
+    // The records are still known by number
+    const byId = await client.callTool({ name: "eric_export_ris", arguments: { eric_ids: ["EJ1234567"] } });
+    assert.equal((byId.structuredContent as unknown as ExportOutput).records, 1);
+  });
+});
+
+test("a record that is not found or cannot be fetched clears the results; a request refused unsent does not", async () => {
+  const responder = (call: Call) => (call.search === "id:ED000001" ? { body: payload([]) } : call.search === "id:ED000002" ? { status: 500, body: "oops" } : { body: payload([article()]) });
+  await withServer(responder, async ({ client, calls }) => {
+    const exported = async (): Promise<number> =>
+      ((await client.callTool({ name: "eric_export_ris", arguments: {} })).structuredContent as unknown as ExportOutput).records;
+    await client.callTool({ name: "eric_search", arguments: { query: "cats" } });
+
+    // Refused before anything is asked of ERIC: the results stay
+    const sent = calls.length;
+    for (const refused of [
+      { name: "eric_search", arguments: { query: "x", year_from: "2022", year_to: "2020" } },
+      { name: "eric_search", arguments: { query: "   " } },
+      { name: "eric_get_record", arguments: { eric_id: "not-a-number" } },
+    ]) {
+      assert.equal((await client.callTool(refused)).isError, true, JSON.stringify(refused));
+    }
+    assert.equal(calls.length, sent);
+    assert.equal(await exported(), 1);
+
+    for (const eric_id of ["ED000001", "ED000002"]) {
+      await client.callTool({ name: "eric_search", arguments: { query: "cats" } });
+      assert.equal((await client.callTool({ name: "eric_get_record", arguments: { eric_id } })).isError, true, eric_id);
+      assert.equal(await exported(), 0, eric_id);
+    }
+  });
+});
+
 test("export by ERIC number uses records already shown and fetches only the rest, in the order asked", async () => {
   const responder = (call: Call) => ({ body: payload(call.search.startsWith("id:(") ? [report()] : [article()]) });
   await withServer(responder, async ({ client, calls }) => {

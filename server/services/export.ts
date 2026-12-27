@@ -1,5 +1,6 @@
 // Turning ERIC records into RIS and BibTeX.
 import type { EricDoc } from "./client.js";
+import { bibtexName, contributors, surnameFirst } from "./names.js";
 import { doiOf, ericUrl, items, parseCitation, pdfUrl, serialNumbers, text } from "./records.js";
 
 /** The RIS type and BibTeX entry type for a record, from ERIC's publication types. */
@@ -16,18 +17,32 @@ export function docTypes(doc: EricDoc): [string, string] {
 /** One line of text: RIS is read a line at a time, so line breaks inside a value are removed. */
 const oneLine = (value: string): string => value.replace(/\s*[\r\n]+\s*/g, " ");
 
+/**
+ * The RIS type and the tag for a record's editors. Reference managers read
+ * the tag by type: a book with editors and no authors is an edited book, whose
+ * AU is its editor; in another book A2 is the series editor, so A3 is used.
+ */
+function risEditors(type: string, hasAuthors: boolean): [string, string] {
+  if (type !== "BOOK") return [type, "A2"];
+  return hasAuthors ? ["BOOK", "A3"] : ["EDBOOK", "AU"];
+}
+
 /** Convert ERIC records to RIS format (Zotero, EndNote, Mendeley). */
 export function docsToRis(docs: EricDoc[], includeAbstracts = true): string {
   return docs
     .map(doc => {
       const id = text(doc.id);
-      const [risType] = docTypes(doc);
+      const { authors, editors } = contributors(items(doc.author));
+      const [type] = docTypes(doc);
+      const [risType, editorTag] = editors.length > 0 ? risEditors(type, authors.length > 0) : [type, ""];
       const lines = [`TY  - ${risType}`];
       const add = (tag: string, value: string | undefined | null): void => {
         if (value) lines.push(`${tag}  - ${oneLine(value)}`);
       };
       add("TI", text(doc.title));
-      for (const author of items(doc.author)) add("AU", author);
+      // "And Others" is left out: RIS has no word for it, and it would be read as a person
+      for (const author of authors) add("AU", surnameFirst(author));
+      for (const editor of editors) add(editorTag, surnameFirst(editor));
       const year = text(doc.publicationdateyear);
       add("PY", year);
       if (year) add("DA", `${year}///`);
@@ -72,8 +87,24 @@ const BIBTEX_ESCAPES: Record<string, string> = {
   "^": "\\textasciicircum{}",
 };
 
+/**
+ * Text made safe for a BibTeX field. BibTeX counts braces even after a
+ * backslash, so a brace without its partner ("evidence {Ministry, 2004)")
+ * would end the field early or leave it open and spoil the rest of the file.
+ * Such a brace is written as a command; paired braces stay as \{ and \}.
+ */
 export function bibtexEscape(value: string): string {
-  return [...value].map(c => BIBTEX_ESCAPES[c] ?? c).join("");
+  const chars = [...value];
+  const lone = new Set<number>();
+  const open: number[] = [];
+  chars.forEach((c, i) => {
+    if (c === "{") open.push(i);
+    else if (c === "}" && open.pop() === undefined) lone.add(i);
+  });
+  for (const i of open) lone.add(i);
+  return chars
+    .map((c, i) => (lone.has(i) ? (c === "{" ? "\\textbraceleft{}" : "\\textbraceright{}") : (BIBTEX_ESCAPES[c] ?? c)))
+    .join("");
 }
 
 // Where the source goes for each entry type
@@ -94,8 +125,11 @@ export function docsToBibtex(docs: EricDoc[], includeAbstracts = true): string {
       const id = text(doc.id).replace(/\s/g, "");
       const [, bibType] = docTypes(doc);
       const fields: [string, string][] = [];
-      const authors = items(doc.author).join(" and ");
-      if (authors) fields.push(["author", authors]);
+      const { authors, editors, others } = contributors(items(doc.author));
+      // "and others" is BibTeX's own way to say the list was cut short
+      const people = (names: string[], cut: boolean): string => [...names.map(n => bibtexName(n, bibtexEscape)), ...(cut ? ["others"] : [])].join(" and ");
+      if (authors.length > 0) fields.push(["author", people(authors, others)]);
+      if (editors.length > 0) fields.push(["editor", people(editors, others && authors.length === 0)]);
       fields.push(["title", text(doc.title) || "Untitled"]);
       const year = text(doc.publicationdateyear);
       if (year) fields.push(["year", year]);
@@ -122,7 +156,9 @@ export function docsToBibtex(docs: EricDoc[], includeAbstracts = true): string {
 
       const lines = [`@${bibType}{${id},`];
       // DOIs and links are left as they are: LaTeX packages read them verbatim
-      for (const [name, value] of fields) lines.push(`  ${name} = {${name === "doi" || name === "url" ? value : bibtexEscape(value)}},`);
+      // Names are escaped one at a time, so the braces that keep an organisation's name whole stay as braces
+      const verbatim = new Set(["doi", "url", "author", "editor"]);
+      for (const [name, value] of fields) lines.push(`  ${name} = {${verbatim.has(name) ? value : bibtexEscape(value)}},`);
       lines.push("}");
       return lines.join("\n");
     })
