@@ -135,6 +135,7 @@ test("RIS carries the citation, identifiers, descriptors and the PDF link", () =
   assert.match(both, /ER  - \n\nTY  - RPRT/);
   assert.match(both, /PB  - Western Interstate Commission for Higher Education/);
   assert.match(both, /SN  - 979-8-3421-4568-8/);
+  assert.match(both, /AU  - Bransberger, Peace\n/, "a name ERIC gives without a comma gets one");
   assert.ok(!docsToRis([report()]).includes("L1  -"));
   assert.match(docsToRis([article({ description: "Line one.\nLine two." })]), /AB  - Line one\. Line two\./);
   assert.equal(docsToRis([]), "");
@@ -154,6 +155,57 @@ test("BibTeX uses the ERIC number as the key and escapes special characters", ()
   assert.match(bib, /  url = \{https:\/\/eric\.ed\.gov\/\?id=ED659173\},/);
   assert.ok(!docsToBibtex([article()], false).includes("abstract ="));
   assert.equal(bibtexEscape("50% of A_B & {C}"), "50\\% of A\\_B \\& \\{C\\}");
+  assert.match(bib, /  author = \{Bransberger, Peace\},/);
+});
+
+const tagged = (ris: string, tag: string): string[] => ris.split("\n").filter(l => l.startsWith(`${tag}  - `)).map(l => l.slice(6));
+
+test("names are exported family name first, whichever way ERIC wrote them", () => {
+  const doc = article({ author: ["Jacqueline M. Nowicki", "Nathaniel von der Embse", "Cookson, Peter W., Jr.", "Joe Lee Lott Jr.", "Wasis", "And Others"] });
+  assert.deepEqual(tagged(docsToRis([doc]), "AU"), [
+    "Nowicki, Jacqueline M.", "von der Embse, Nathaniel", "Cookson, Peter W., Jr.", "Lott, Joe Lee, Jr.", "Wasis",
+  ]);
+  assert.match(
+    docsToBibtex([doc]),
+    /  author = \{Nowicki, Jacqueline M\. and von der Embse, Nathaniel and Cookson, Jr\., Peter W\. and Lott, Jr\., Joe Lee and Wasis and others\},/
+  );
+});
+
+test("an organisation is kept whole, and braced in BibTeX so it is not split at its \"and\"", () => {
+  const doc = report({ author: ["Board on Children Youth and Families, Contributor", "Smith & Jones Research Group"] });
+  assert.deepEqual(tagged(docsToRis([doc]), "AU"), ["Board on Children Youth and Families", "Smith & Jones Research Group"]);
+  assert.match(docsToBibtex([doc]), /  author = \{\{Board on Children Youth and Families\} and \{Smith \\& Jones Research Group\}\},/);
+});
+
+test("editors are exported as editors, in the place each kind of record has for them", () => {
+  const books = { publicationtype: ["Books"] };
+  // A book with editors only is an edited book, whose AU is its editor
+  const edited = report({ ...books, author: ["Banta, Trudy W., Ed.", "Rebekah Hutton, Editor"] });
+  assert.match(docsToRis([edited]), /^TY  - EDBOOK\n/);
+  assert.deepEqual(tagged(docsToRis([edited]), "AU"), ["Banta, Trudy W.", "Hutton, Rebekah"]);
+  assert.match(docsToBibtex([edited]), /^@book\{ED659173,\n  editor = \{Banta, Trudy W\. and Hutton, Rebekah\},\n  title/);
+  // A book with authors too keeps them in AU; A3 is a book's editor, A2 its series editor
+  const both = report({ ...books, author: ["Christine E. Sleeter", "Clara Pracana Ed."] });
+  const ris = docsToRis([both]);
+  assert.match(ris, /^TY  - BOOK\n/);
+  assert.deepEqual([tagged(ris, "AU"), tagged(ris, "A3"), tagged(ris, "A2")], [["Sleeter, Christine E."], ["Pracana, Clara"], []]);
+  assert.match(docsToBibtex([both]), /  author = \{Sleeter, Christine E\.\},\n  editor = \{Pracana, Clara\},/);
+  // Anything else: A2
+  const proceedings = report({ publicationtype: ["Collected Works - Proceedings"], author: ["Mack Shelley Ed.", "And Others"] });
+  assert.match(docsToRis([proceedings]), /^TY  - CONF\n/);
+  assert.deepEqual([tagged(docsToRis([proceedings]), "AU"), tagged(docsToRis([proceedings]), "A2")], [[], ["Shelley, Mack"]]);
+  assert.match(docsToBibtex([proceedings]), /  editor = \{Shelley, Mack and others\},/);
+  // No mark is left in any name
+  assert.ok(!/Ed\.|Editor|Others/.test(docsToRis([edited, both, proceedings]).replace(/^(?!AU|A2|A3).*$/gm, "")));
+});
+
+test("a brace without its partner cannot break the BibTeX file", () => {
+  assert.equal(bibtexEscape("evidence {Ministry, 2004) shows"), "evidence \\textbraceleft{}Ministry, 2004) shows");
+  assert.equal(bibtexEscape("a } b { c"), "a \\textbraceright{} b \\textbraceleft{} c");
+  assert.equal(bibtexEscape("{a {b} c"), "\\textbraceleft{}a \\{b\\} c");
+  const bib = docsToBibtex([article({ description: "Best-evidence {Ministry of Education, 2004) suggests." }), report()]);
+  const depth = [...bib].reduce((d, c) => d + (c === "{" ? 1 : c === "}" ? -1 : 0), 0);
+  assert.equal(depth, 0, "every brace in the file has its partner");
 });
 
 test("the views' formatting helpers", () => {

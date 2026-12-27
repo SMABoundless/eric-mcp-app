@@ -4,7 +4,7 @@ import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { MAX_RESULTS, SEARCH_TYPES } from "../constants.js";
 import { buildQuery, pageInfo, quote, resultsText, search, toRecord } from "../services/records.js";
 import { remember } from "../services/store.js";
-import { READ_ONLY_ANNOTATIONS, toolError, toolResult } from "../services/result.js";
+import { READ_ONLY_ANNOTATIONS, listError, toolError, toolResult } from "../services/result.js";
 import type { SearchFilters, SearchOutput } from "../output-types.js";
 
 // A year may arrive as a number; it is read as text either way
@@ -17,7 +17,14 @@ const CountSchema = z.number().int().min(1).default(25).describe(`Number of resu
 
 /** Runs a query and shapes the page for the model and the view. */
 async function runSearch(label: string, query: string, filters: SearchFilters, count: number, start: number) {
-  const { response, perPage } = await search(query, count, start);
+  let found: Awaited<ReturnType<typeof search>>;
+  try {
+    found = await search(query, count, start);
+  } catch (error) {
+    // The search failed, so "export those" must not hand over the search before it
+    return listError(error);
+  }
+  const { response, perPage } = found;
   // An empty page leaves the earlier results in place for "export those"
   if (response.docs.length > 0) remember(response.docs);
   const page = pageInfo(response, perPage);

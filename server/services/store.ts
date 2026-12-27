@@ -2,7 +2,7 @@
 //
 // Two things are remembered, in memory only, and gone when the server stops:
 // - the most recent page of results, which the export tools use when no IDs
-//   are given ("export those results");
+//   are given ("export those results"); a search that fails empties it;
 // - a bounded set of records by ERIC ID, so a view can export records ticked
 //   on several pages without asking ERIC for them again.
 // Nothing is written to disk.
@@ -31,6 +31,15 @@ function keep(docs: EricDoc[]): void {
 export function remember(docs: EricDoc[]): void {
   lastResults = docs;
   keep(docs);
+}
+
+/**
+ * Forgets the most recent page of results, after a search or a record request
+ * that failed: "export those" then has nothing to hand over, where it would
+ * have handed over an earlier search's records. The records stay known by ID.
+ */
+export function forgetList(): void {
+  lastResults = [];
 }
 
 export function lastSearchResults(): EricDoc[] {

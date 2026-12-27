@@ -49,7 +49,7 @@ const ARGS = `Args:
 export function registerExportTools(server: McpServer): void {
   registerAppTool(server, "eric_export_ris", {
     title: "Export as RIS",
-    description: `Export the most recent ERIC search results, or the records with the given ERIC numbers, as RIS. Import the output into Zotero (File → Import), EndNote or Mendeley. Each record carries its authors, source, volume, issue and pages, DOI, ISSN or ISBN, ERIC descriptors as keywords, and a link to the full-text PDF where ERIC holds one.
+    description: `Export the most recent ERIC search results, or the records with the given ERIC numbers, as RIS. Import the output into Zotero (File → Import), EndNote or Mendeley. Each record carries its authors (family name first) and editors, source, volume, issue and pages, DOI, ISSN or ISBN, ERIC descriptors as keywords, and a link to the full-text PDF where ERIC holds one.
 
 ${ARGS}`,
     inputSchema: z.object({ eric_ids: IdsSchema, include_abstracts: AbstractsSchema }),
@@ -71,7 +71,7 @@ ${ARGS}`,
 
   registerAppTool(server, "eric_export_bibtex", {
     title: "Export as BibTeX",
-    description: `Export the most recent ERIC search results, or the records with the given ERIC numbers, as BibTeX. Each entry's key is its ERIC number.
+    description: `Export the most recent ERIC search results, or the records with the given ERIC numbers, as BibTeX. Each entry's key is its ERIC number. Authors are written family name first, editors go in the editor field, and ERIC's "And Others" becomes "and others".
 
 ${ARGS}`,
     inputSchema: z.object({ eric_ids: IdsSchema, include_abstracts: AbstractsSchema }),
