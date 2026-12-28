@@ -5,7 +5,7 @@
 // server starts and serves its views.
 //
 // Run with `npm run build && npm run test:live` before a release. They need
-// the network and make about 8 requests to ERIC, so they are not part of
+// the network and make about 12 requests to ERIC, so they are not part of
 // `npm test` or the automated checks.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -62,6 +62,16 @@ test("the built server searches, retrieves, counts descriptors and exports again
     assert.deepEqual(record.data.issn, ["1086-296X"]);
     assert.ok(record.data.abstract && record.data.descriptors.length > 3);
     assert.ok(record.data.author_links.every(l => l.startsWith("http")));
+
+    // ERIC lists a person as "Aleven, Vincent" on older records and "Vincent Aleven" on newer ones
+    const familyFirst = await call<SearchOutput>("eric_author_search", { author: "Aleven, Vincent", count: 1 });
+    const givenFirst = await call<SearchOutput>("eric_author_search", { author: "Vincent Aleven", count: 1 });
+    const listedAs = async (name: string): Promise<number> =>
+      (await call<SearchOutput>("eric_search", { query: `author:"${name}"`, search_type: "advanced", count: 1 })).data.page.total;
+    const [older, newer] = [await listedAs("Aleven, Vincent"), await listedAs("Vincent Aleven")];
+    assert.ok(older > 0 && newer > 0, "ERIC still lists the name both ways");
+    assert.equal(familyFirst.data.page.total, givenFirst.data.page.total, "a name finds the same records in either order");
+    assert.ok(familyFirst.data.page.total >= older + newer, "and those are the records of both ways of writing it");
 
     const author = await call<SearchOutput>("eric_author_search", { author: "Garcia, Antero", query: "civic", count: 3 });
     assert.ok(author.data.page.total > 0);

@@ -28,6 +28,7 @@ Things to know about searching ERIC:
 - Searches return up to 200 results per call; `start` pages further.
 - ERIC's API has no thesaurus lookup, so `eric_thesaurus_search` counts the descriptors on a sample of matching records (200 by default, up to 2,000).
 - ERIC has no author identifiers, so a common name matches several people.
+- **An author's name can be given in either order.** ERIC writes `Kashdan, Todd` on older records and `Todd Kashdan` on records from about 2015 on, and its own search matches only the order typed. The app asks for the name's words close together in either order, so both are found, with or without a middle name or initial. A first name must be spelled out: `Kashdan, T.` does not match `Todd`.
 
 The export tools take an optional `eric_ids` list (up to 200). Without it they export the most recent page of search results. Exports carry volume, issue and pages, the DOI, ISSN or ISBN, descriptors as keywords, the abstract (unless `include_abstracts` is false) and a link to the full-text PDF where ERIC holds one.
 

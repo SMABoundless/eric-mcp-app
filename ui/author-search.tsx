@@ -18,7 +18,7 @@ function AuthorView({ data, ctx }: { data: SearchOutput; ctx: ShellContext }) {
         // A descriptor narrows this author's works to that subject
         onDescriptor={navigate ? (d) => navigate({ query: `subject:"${d.replace(/"/g, '\\"')}"`, start: 0 }) : undefined}
         busy={ctx.busy}
-        emptyMessage="No records found for this author. ERIC lists names as &quot;Surname, Given name&quot;."
+        emptyMessage="No records found for this author. Try the surname alone, or the first name spelled out: an initial does not match it."
       />
     </div>
   );

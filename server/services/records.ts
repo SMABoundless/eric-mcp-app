@@ -4,6 +4,7 @@ import { FIRST_YEAR, LIST_FIELDS, MAX_RESULTS } from "../constants.js";
 import type { PageInfo, RecordDetailOutput, RecordOutput, SearchFilters } from "../output-types.js";
 import { ericGet, type EricDoc, type EricResponse } from "./client.js";
 import { fullTextLink } from "./full-text.js";
+import { readContributor, splitName } from "./names.js";
 
 const NAMED_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 
@@ -212,6 +213,29 @@ export function quote(phrase: string): string {
   return `"${phrase.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
+/**
+ * The ERIC query for an author's name.
+ *
+ * ERIC lists the authors of older records as "Garcia, Antero" and of newer
+ * ones as "Antero Garcia", and a phrase matches only the order it is typed
+ * in, so either way of typing a name used to miss part of a person's work.
+ * The name is sent given name first, with as many words of slack as it has
+ * words. That matches both orders, and a middle name or initial the name
+ * left out ("Laura M. Justice" for "Laura Justice"), and not someone whose
+ * name holds the same words further apart ("Wang, Xiao Li" for "Li Wang").
+ * A single word, or an organisation, is matched as typed.
+ */
+export function authorClause(name: string): string {
+  // "Banta, Trudy W., Ed." as copied from a record: the mark is not part of the name
+  const person = readContributor(name).name;
+  const { family, given } = splitName(person);
+  if (!given) return `author:${quote(person)}`;
+  const givenFirst = `${given} ${family}`;
+  // Counted as ERIC's index counts them: "Emrey-Arras" and "P.M." are two words each
+  const words = givenFirst.split(/[^\p{L}\p{N}]+/u).filter(Boolean).length;
+  return `author:${quote(givenFirst)}~${words}`;
+}
+
 const FIELD_SEARCHES = new Set(["title", "author", "subject", "source"]);
 
 /** A publication-year range for an ERIC query, or null when no year was given. */
@@ -228,7 +252,7 @@ export function yearFilter(yearFrom?: string | null, yearTo?: string | null): st
 export function buildQuery(query: string, searchType: string, filters: Partial<SearchFilters> = {}): string {
   const trimmed = query.trim();
   const fielded = FIELD_SEARCHES.has(searchType);
-  let search = fielded ? `${searchType}:${quote(trimmed)}` : trimmed;
+  let search = searchType === "author" ? authorClause(trimmed) : fielded ? `${searchType}:${quote(trimmed)}` : trimmed;
 
   const parts: string[] = [];
   if (filters.peer_reviewed) parts.push("peerreviewed:T");
