@@ -137,10 +137,40 @@ const VENUE_FIELD: Record<string, string> = {
   misc: "howpublished",
 };
 
-/** Convert ERIC records to BibTeX. Each entry's key is its ERIC number, which is unique. */
+/** a, b, … z, aa, ab, … */
+function keySuffix(n: number): string {
+  let s = "";
+  let i = n;
+  do {
+    s = String.fromCharCode(97 + (i % 26)) + s;
+    i = Math.floor(i / 26) - 1;
+  } while (i >= 0);
+  return s;
+}
+
+/**
+ * A citation key for each record: its ERIC number, which is unique. Only the
+ * number's letters and digits go in, because a comma, a brace or a space in a
+ * key breaks the entry it heads; a record with nothing usable gets "eric".
+ * No two keys are the same whatever their case (BibTeX does not tell "EJ1"
+ * from "ej1", and drops the second of a pair): one that is taken gets a, b, c… after it.
+ */
+export function bibtexKeys(docs: EricDoc[]): string[] {
+  const used = new Set<string>();
+  return docs.map(doc => {
+    const base = text(doc.id).replace(/[^A-Za-z0-9]/g, "") || "eric";
+    let key = base;
+    for (let n = 0; used.has(key.toLowerCase()); n++) key = `${base}${keySuffix(n)}`;
+    used.add(key.toLowerCase());
+    return key;
+  });
+}
+
+/** Convert ERIC records to BibTeX. Each entry's key is its ERIC number: see bibtexKeys. */
 export function docsToBibtex(docs: EricDoc[], includeAbstracts = true): string {
+  const keys = bibtexKeys(docs);
   return docs
-    .map(doc => {
+    .map((doc, i) => {
       const id = text(doc.id).replace(/\s/g, "");
       const [, bibType] = docTypes(doc);
       const fields: [string, string][] = [];
@@ -173,7 +203,7 @@ export function docsToBibtex(docs: EricDoc[], includeAbstracts = true): string {
       fields.push(["url", text(doc.url) || ericUrl(id)]);
       fields.push(["note", `ERIC Number: ${id}`]);
 
-      const lines = [`@${bibType}{${id},`];
+      const lines = [`@${bibType}{${keys[i]},`];
       // DOIs and links are not escaped: LaTeX packages read them as they stand. They are only kept from unbalancing the braces.
       // Names are escaped one at a time, so the braces that keep an organisation's name whole stay as braces
       const body = (name: string, value: string): string =>

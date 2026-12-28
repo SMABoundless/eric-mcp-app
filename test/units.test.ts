@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { authorClause, buildQuery, decodeEntities, doiOf, items, parseCitation, pdfUrl, quote, recordText, serialNumbers, toDetail, toRecord, yearFilter } from "../server/services/records.js";
-import { bibtexEscape, bibtexVerbatim, docTypes, docsToBibtex, docsToRis } from "../server/services/export.js";
+import { bibtexEscape, bibtexKeys, bibtexVerbatim, docTypes, docsToBibtex, docsToRis } from "../server/services/export.js";
 import { shortType, formatAuthors, formatSource } from "../ui/shared/utils/format.js";
 import { article, report } from "./helpers/harness.js";
 
@@ -243,6 +243,18 @@ test("a DOI or an address is written as it stands, except a brace without its pa
   assert.ok(bib.includes("  doi = {10.1000/a%7Bb_c},"));
   assert.ok(bib.includes("  url = {http://dx.doi.org/10.1000/a%7Bb_c},"));
   assert.ok(bib.includes("  url = {https://example.org/x%7Dy_z},"));
+});
+
+test("a BibTeX key holds only letters and digits, and no two are the same", () => {
+  // Nothing from the ERIC number that could end the key early or unbalance the entry
+  assert.deepEqual(bibtexKeys([article({ id: "EJ12,34}5 {67" }), report({ id: " ,{}%#\\ " }), report({ id: undefined })]), ["EJ1234567", "eric", "erica"]);
+  // The same key twice would make BibTeX drop the second reference
+  assert.deepEqual(bibtexKeys([article(), article({ id: "ej1234567" }), article({ id: "EJ1234567," }), report()]), ["EJ1234567", "ej1234567a", "EJ1234567b", "ED659173"]);
+  const bib = docsToBibtex([article({ id: "EJ1234567,}" }), article(), report()]);
+  assert.deepEqual([...bib.matchAll(/^@\w+\{(.*),$/gm)].map(m => m[1]), ["EJ1234567", "EJ1234567a", "ED659173"]);
+  let depth = 0;
+  const paired = [...bib].every(c => (c === "{" ? ++depth : c === "}" ? --depth : depth) >= 0) && depth === 0;
+  assert.ok(paired, "every brace in the file has its partner");
 });
 
 test("the views' formatting helpers", () => {
