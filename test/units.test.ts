@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildQuery, decodeEntities, doiOf, items, parseCitation, pdfUrl, quote, recordText, serialNumbers, toDetail, toRecord, yearFilter } from "../server/services/records.js";
+import { authorClause, buildQuery, decodeEntities, doiOf, items, parseCitation, pdfUrl, quote, recordText, serialNumbers, toDetail, toRecord, yearFilter } from "../server/services/records.js";
 import { bibtexEscape, docTypes, docsToBibtex, docsToRis } from "../server/services/export.js";
 import { shortType, formatAuthors, formatSource } from "../ui/shared/utils/format.js";
 import { article, report } from "./helpers/harness.js";
@@ -21,6 +21,26 @@ test("a keyword query alone is sent as typed, and field searches are quoted phra
   assert.equal(buildQuery("Blended Learning", "subject"), 'subject:"Blended Learning"');
   assert.equal(buildQuery('say "hi"', "title"), 'title:"say \\"hi\\""');
   assert.equal(quote("a\\b"), '"a\\\\b"');
+});
+
+test("an author's name is asked for in a form that matches both ways ERIC writes it", () => {
+  // Given name first, with as many words of slack as the name has words
+  assert.equal(authorClause("Garcia, Antero"), 'author:"Antero Garcia"~2');
+  assert.equal(authorClause("Antero Garcia"), 'author:"Antero Garcia"~2');
+  assert.equal(authorClause("Justice, Laura M."), 'author:"Laura M. Justice"~3');
+  assert.equal(authorClause("von der Embse, Nathaniel"), 'author:"Nathaniel von der Embse"~4');
+  // ERIC's index reads a hyphenated name as two words
+  assert.equal(authorClause("Emrey-Arras, Melissa"), 'author:"Melissa Emrey-Arras"~3');
+  // A role mark or suffix copied from a record is not part of the search
+  assert.equal(authorClause("Banta, Trudy W., Ed."), 'author:"Trudy W. Banta"~3');
+  assert.equal(authorClause("Cookson, Peter W., Jr."), 'author:"Peter W. Cookson"~3');
+  // One word, or an organisation: as typed
+  assert.equal(authorClause("Loewenstein"), 'author:"Loewenstein"');
+  assert.equal(authorClause("National Center for Education Statistics"), 'author:"National Center for Education Statistics"');
+  assert.equal(authorClause('Kate O"Brien'), 'author:"Kate O\\"Brien"~3');
+  // eric_search with search_type author asks the same way
+  assert.equal(buildQuery(" Garcia, Antero ", "author"), 'author:"Antero Garcia"~2');
+  assert.equal(buildQuery("Antero Garcia", "author", { peer_reviewed: true }), 'author:"Antero Garcia"~2 AND peerreviewed:T');
 });
 
 test("filters are joined outside brackets, so an OR in the query cannot swallow them", () => {

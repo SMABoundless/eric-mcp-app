@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { MAX_RESULTS, SEARCH_TYPES } from "../constants.js";
-import { buildQuery, pageInfo, quote, resultsText, search, toRecord } from "../services/records.js";
+import { authorClause, buildQuery, pageInfo, resultsText, search, toRecord } from "../services/records.js";
 import { remember } from "../services/store.js";
 import { READ_ONLY_ANNOTATIONS, listError, toolError, toolResult } from "../services/result.js";
 import type { SearchFilters, SearchOutput } from "../output-types.js";
@@ -39,7 +39,7 @@ export function registerSearchTools(server: McpServer): void {
 
 Args:
   - query (string): Search terms or an ERIC advanced query. In a keyword search ERIC matches records containing ANY of the words and ranks those with more of them first; put a phrase in quotes or join words with AND to require all of them (e.g. "flipped classroom" AND engagement).
-  - search_type (string): One of: keyword (all fields, default), title (the phrase in the title), author, subject (ERIC descriptors, the controlled vocabulary), source (journal or publisher name), advanced (raw ERIC query, e.g. subject:"Blended Learning" AND author:"Smith")
+  - search_type (string): One of: keyword (all fields, default), title (the phrase in the title), author (a name in either order, as in eric_author_search), subject (ERIC descriptors, the controlled vocabulary), source (journal or publisher name), advanced (raw ERIC query, e.g. subject:"Blended Learning" AND author:"Smith")
   - peer_reviewed (boolean): Limit to peer-reviewed content
   - full_text_only (boolean): Limit to records whose full text is free on ERIC
   - year_from (string, optional): Start year (e.g. "2020")
@@ -82,16 +82,16 @@ Returns: a numbered list with title, authors, source, ERIC number, publication t
     description: `Search ERIC for works by a specific author, optionally narrowed by topic.
 
 Args:
-  - author (string): Author name as ERIC lists it, e.g. "Kashdan, Todd", or a surname alone
+  - author (string): The author's name in either order, e.g. "Kashdan, Todd" or "Todd Kashdan", or a surname alone. A middle name or initial can be left out; a first name must be spelled out, because an initial does not match it.
   - query (string, optional): Additional keywords to narrow the results
   - peer_reviewed (boolean): Limit to peer-reviewed content
   - year_from (string, optional): Start year
   - count (number): Number of results (max ${MAX_RESULTS}, default 25)
   - start (number): Offset of the first result, for paging
 
-Returns: a numbered list in the same form as eric_search. ERIC has no author identifiers, so a common name matches several people.`,
+Returns: a numbered list in the same form as eric_search. ERIC writes names in two ways ("Kashdan, Todd" on older records, "Todd Kashdan" on newer ones); both are found. ERIC has no author identifiers, so a common name matches several people.`,
     inputSchema: z.object({
-      author: z.string().trim().min(1).describe('Author name, e.g. "Kashdan, Todd" or "Loewenstein"'),
+      author: z.string().trim().min(1).describe('Author name in either order, e.g. "Kashdan, Todd", "Todd Kashdan" or "Loewenstein"'),
       query: z.string().trim().optional().describe("Optional additional keywords to narrow the results"),
       peer_reviewed: z.boolean().default(false).describe("Limit to peer-reviewed content"),
       year_from: YearSchema.optional().describe("Optional start year"),
@@ -103,7 +103,7 @@ Returns: a numbered list in the same form as eric_search. ERIC has no author ide
   }, async ({ author, query, peer_reviewed, year_from, count, start }) => {
     try {
       const filters: SearchFilters = { peer_reviewed, full_text_only: false, year_from: year_from ?? null, year_to: null, education_level: null };
-      const base = query ? `author:${quote(author)} AND (${query})` : `author:${quote(author)}`;
+      const base = query ? `${authorClause(author)} AND (${query})` : authorClause(author);
       return await runSearch(`Works by ${author}`, buildQuery(base, "advanced", filters), filters, count, start);
     } catch (error) {
       return toolError(error);

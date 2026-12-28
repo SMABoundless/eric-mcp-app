@@ -162,18 +162,23 @@ test("a brief outage is retried, and a lasting one is explained", async () => {
   });
 });
 
-test("author search quotes the name, brackets the topic and passes the filters on", async () => {
+test("author search asks for the name in either order, brackets the topic and passes the filters on", async () => {
   await withServer(one, async ({ client, calls }) => {
     const result = await client.callTool({
       name: "eric_author_search",
       arguments: { author: "Garcia, Antero", query: "civic OR writing", peer_reviewed: true, year_from: "2015", start: 25 },
     });
-    assert.equal(calls[0].search, '(author:"Garcia, Antero" AND (civic OR writing)) AND peerreviewed:T AND publicationdateyear:[2015 TO *]');
+    assert.equal(calls[0].search, '(author:"Antero Garcia"~2 AND (civic OR writing)) AND peerreviewed:T AND publicationdateyear:[2015 TO *]');
     assert.equal(calls[0].url.searchParams.get("start"), "25");
     const data = result.structuredContent as unknown as SearchOutput;
     assert.equal(data.label, "Works by Garcia, Antero");
     await client.callTool({ name: "eric_author_search", arguments: { author: "Loewenstein" } });
     assert.equal(calls[1].search, 'author:"Loewenstein"');
+    // The same person, typed the way newer records list them, gets the same query
+    await client.callTool({ name: "eric_author_search", arguments: { author: "Antero Garcia" } });
+    assert.equal(calls[2].search, 'author:"Antero Garcia"~2');
+    await client.callTool({ name: "eric_search", arguments: { query: "Garcia, Antero", search_type: "author" } });
+    assert.equal(calls[3].search, 'author:"Antero Garcia"~2');
   });
 });
 
