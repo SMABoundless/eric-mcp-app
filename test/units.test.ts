@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { authorClause, buildQuery, decodeEntities, doiOf, items, parseCitation, pdfUrl, quote, recordText, serialNumbers, toDetail, toRecord, yearFilter } from "../server/services/records.js";
-import { bibtexEscape, docTypes, docsToBibtex, docsToRis } from "../server/services/export.js";
+import { bibtexEscape, bibtexVerbatim, docTypes, docsToBibtex, docsToRis } from "../server/services/export.js";
 import { shortType, formatAuthors, formatSource } from "../ui/shared/utils/format.js";
 import { article, report } from "./helpers/harness.js";
 
@@ -226,6 +226,23 @@ test("a brace without its partner cannot break the BibTeX file", () => {
   const bib = docsToBibtex([article({ description: "Best-evidence {Ministry of Education, 2004) suggests." }), report()]);
   const depth = [...bib].reduce((d, c) => d + (c === "{" ? 1 : c === "}" ? -1 : 0), 0);
   assert.equal(depth, 0, "every brace in the file has its partner");
+});
+
+test("a DOI or an address is written as it stands, except a brace without its partner", () => {
+  // LaTeX packages read these fields as they are, so "_", "%", "#" and "&" must not gain a backslash
+  assert.equal(bibtexVerbatim("10.1007/978-3-030-12345-6_7"), "10.1007/978-3-030-12345-6_7");
+  assert.equal(bibtexVerbatim("https://example.org/a_b?x=1&y=50%25#top"), "https://example.org/a_b?x=1&y=50%25#top");
+  assert.equal(bibtexVerbatim("10.1000/a{b}c"), "10.1000/a{b}c");
+  // BibTeX counts the braces all the same; one with no partner is written the way a web address writes it
+  assert.equal(bibtexVerbatim("10.1000/a{b"), "10.1000/a%7Bb");
+  assert.equal(bibtexVerbatim("10.1000/a}b{c"), "10.1000/a%7Db%7Bc");
+  const bib = docsToBibtex([article({ url: "http://dx.doi.org/10.1000/a{b_c" }), report({ url: "https://example.org/x}y_z" })]);
+  let depth = 0;
+  const paired = [...bib].every(c => (c === "{" ? ++depth : c === "}" ? --depth : depth) >= 0) && depth === 0;
+  assert.ok(paired, "every brace in the file has its partner");
+  assert.ok(bib.includes("  doi = {10.1000/a%7Bb_c},"));
+  assert.ok(bib.includes("  url = {http://dx.doi.org/10.1000/a%7Bb_c},"));
+  assert.ok(bib.includes("  url = {https://example.org/x%7Dy_z},"));
 });
 
 test("the views' formatting helpers", () => {

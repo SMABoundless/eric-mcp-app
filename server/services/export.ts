@@ -95,6 +95,14 @@ const BIBTEX_ESCAPES: Record<string, string> = {
  */
 export function bibtexEscape(value: string): string {
   const chars = [...value];
+  const lone = loneBraces(chars);
+  return chars
+    .map((c, i) => (lone.has(i) ? (c === "{" ? "\\textbraceleft{}" : "\\textbraceright{}") : (BIBTEX_ESCAPES[c] ?? c)))
+    .join("");
+}
+
+/** The positions of the braces in `chars` that have no partner. */
+function loneBraces(chars: string[]): Set<number> {
   const lone = new Set<number>();
   const open: number[] = [];
   chars.forEach((c, i) => {
@@ -102,9 +110,20 @@ export function bibtexEscape(value: string): string {
     else if (c === "}" && open.pop() === undefined) lone.add(i);
   });
   for (const i of open) lone.add(i);
-  return chars
-    .map((c, i) => (lone.has(i) ? (c === "{" ? "\\textbraceleft{}" : "\\textbraceright{}") : (BIBTEX_ESCAPES[c] ?? c)))
-    .join("");
+  return lone;
+}
+
+/**
+ * A DOI or an address for a BibTeX field. LaTeX packages read these fields as
+ * they stand, so nothing in them is escaped. BibTeX still counts their braces,
+ * though, and one with no partner would leave the field open or close it early.
+ * Such a brace is written as %7B or %7D, the way a web address writes a brace,
+ * so a link made from the field still leads to the same place.
+ */
+export function bibtexVerbatim(value: string): string {
+  const chars = [...value];
+  const lone = loneBraces(chars);
+  return chars.map((c, i) => (lone.has(i) ? (c === "{" ? "%7B" : "%7D") : c)).join("");
 }
 
 // Where the source goes for each entry type
@@ -155,10 +174,11 @@ export function docsToBibtex(docs: EricDoc[], includeAbstracts = true): string {
       fields.push(["note", `ERIC Number: ${id}`]);
 
       const lines = [`@${bibType}{${id},`];
-      // DOIs and links are left as they are: LaTeX packages read them verbatim
+      // DOIs and links are not escaped: LaTeX packages read them as they stand. They are only kept from unbalancing the braces.
       // Names are escaped one at a time, so the braces that keep an organisation's name whole stay as braces
-      const verbatim = new Set(["doi", "url", "author", "editor"]);
-      for (const [name, value] of fields) lines.push(`  ${name} = {${verbatim.has(name) ? value : bibtexEscape(value)}},`);
+      const body = (name: string, value: string): string =>
+        name === "author" || name === "editor" ? value : name === "doi" || name === "url" ? bibtexVerbatim(value) : bibtexEscape(value);
+      for (const [name, value] of fields) lines.push(`  ${name} = {${body(name, value)}},`);
       lines.push("}");
       return lines.join("\n");
     })
