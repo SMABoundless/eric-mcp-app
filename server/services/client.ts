@@ -17,6 +17,21 @@ export class HttpError extends Error {
   }
 }
 
+/** The connection failed before a whole reply arrived; the message is ready to show. */
+export class ConnectionError extends Error {}
+
+/**
+ * Explains a failed connection. Node's own message is only "fetch failed" or,
+ * once a reply has begun, "terminated"; the cause may hold a code such as
+ * ENOTFOUND. A timeout is passed on as it is, since errorMessage explains it.
+ */
+function explain(e: unknown, replyBegun: boolean): unknown {
+  if (e instanceof Error && e.name === "TimeoutError") return e;
+  if (replyBegun) return new ConnectionError(`The connection to ERIC closed before the whole reply arrived. Try again shortly.`, { cause: e });
+  const code = e instanceof Error ? (e.cause as { code?: unknown } | undefined)?.code : undefined;
+  return new ConnectionError(`Could not reach ERIC${typeof code === "string" ? ` (${code})` : ""}. Check the network connection and try again.`, { cause: e });
+}
+
 /** Retries when ERIC is briefly unavailable. The tests set backoffMs to 0. */
 export const throttle = { retries: 2, backoffMs: 1000 };
 
@@ -42,13 +57,14 @@ export async function ericGet(params: Record<string, string | number>): Promise<
   for (const [name, value] of Object.entries(params)) url.searchParams.set(name, String(value));
 
   for (let attempt = 0; ; attempt++) {
-    const resp = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+    const resp = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
+      .catch((e: unknown) => { throw explain(e, false); });
     if (RETRY_STATUS.has(resp.status) && attempt < throttle.retries) {
       await resp.body?.cancel();
       await sleep(throttle.backoffMs * 2 ** attempt);
       continue;
     }
-    const body = await resp.text();
+    const body = await resp.text().catch((e: unknown) => { throw explain(e, true); });
     let data: EricDoc | null = null;
     try {
       data = JSON.parse(body) as EricDoc;
@@ -80,10 +96,13 @@ export function errorMessage(e: unknown): string {
     );
   }
   if (e instanceof HttpError) {
+    // A page in place of the JSON, with a status that says all is well
+    if (e.status < 300) return "ERIC sent a reply that could not be read. It may be down for maintenance; try again shortly.";
     if (RETRY_STATUS.has(e.status)) return `ERIC is not answering at the moment (HTTP ${e.status}). Try again shortly.`;
     const body = e.body.length > 300 ? `${e.body.slice(0, 300)}…` : e.body;
     return `ERIC API error: ${e.status} — ${body}`;
   }
+  if (e instanceof ConnectionError) return `Error: ${e.message}`;
   if (e instanceof Error && e.name === "TimeoutError") {
     return `Error: ERIC did not answer within ${REQUEST_TIMEOUT_MS / 1000} seconds. Try again shortly.`;
   }
